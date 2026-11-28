@@ -44,6 +44,59 @@ run "creates_prefix_and_allocates_a_public_ip_from_it" {
   }
 }
 
+run "leaves_timeouts_and_custom_prefix_unset_by_default" {
+  command = plan
+
+  variables {
+    public_ip_prefixes = {
+      "ippre-ldo-uks-tst-001" = {}
+    }
+  }
+
+  assert {
+    condition     = azurerm_public_ip.this["pip-ldo-uks-tst-001"].timeouts.create == null && azurerm_public_ip.this["pip-ldo-uks-tst-001"].timeouts.delete == null
+    error_message = "Public IP timeouts should be null unless set, so the provider default applies."
+  }
+
+  assert {
+    condition     = azurerm_public_ip_prefix.this["ippre-ldo-uks-tst-001"].timeouts.create == null && azurerm_public_ip_prefix.this["ippre-ldo-uks-tst-001"].custom_ip_prefix_id == null
+    error_message = "Prefix timeouts and custom_ip_prefix_id should be null unless set."
+  }
+}
+
+run "passes_custom_ip_prefix_and_timeouts_through" {
+  command = plan
+
+  variables {
+    public_ip_prefixes = {
+      "ippre-ldo-uks-tst-001" = {
+        custom_ip_prefix_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.Network/customIPPrefixes/cip-ldo-uks-tst-001"
+        timeouts            = { create = "45m", delete = "20m" }
+      }
+    }
+    public_ips = {
+      "pip-ldo-uks-tst-001" = {
+        timeouts = { create = "40m", read = "10m" }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_public_ip_prefix.this["ippre-ldo-uks-tst-001"].custom_ip_prefix_id == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.Network/customIPPrefixes/cip-ldo-uks-tst-001"
+    error_message = "custom_ip_prefix_id should reach the public IP prefix."
+  }
+
+  assert {
+    condition     = azurerm_public_ip_prefix.this["ippre-ldo-uks-tst-001"].timeouts.create == "45m" && azurerm_public_ip_prefix.this["ippre-ldo-uks-tst-001"].timeouts.delete == "20m" && azurerm_public_ip_prefix.this["ippre-ldo-uks-tst-001"].timeouts.read == null
+    error_message = "Prefix timeouts set by the caller should reach the resource, and unset ones stay null."
+  }
+
+  assert {
+    condition     = azurerm_public_ip.this["pip-ldo-uks-tst-001"].timeouts.create == "40m" && azurerm_public_ip.this["pip-ldo-uks-tst-001"].timeouts.read == "10m" && azurerm_public_ip.this["pip-ldo-uks-tst-001"].timeouts.update == null
+    error_message = "Public IP timeouts set by the caller should reach the resource, and unset ones stay null."
+  }
+}
+
 run "exposes_zipmaps" {
   command = plan
 

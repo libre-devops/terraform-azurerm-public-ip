@@ -34,15 +34,20 @@ Creates Azure public IPs and public IP prefixes, with secure defaults and in-mod
 Public IPs and public IP prefixes from keyed maps (stable `for_each`). The resource group is passed by
 id and parsed. **Secure defaults**: Standard SKU with Static allocation (Basic is retired and Standard
 requires Static). A public IP can allocate from a prefix created in the same module via `prefix_key`,
-or from an external prefix via `public_ip_prefix_id`. Covers the full `azurerm_public_ip` and
-`azurerm_public_ip_prefix` surface (zones, sku_tier, DDoS mode, DNS label, IP tags, idle timeout, ...).
+or from an external prefix via `public_ip_prefix_id`, and a prefix can be allocated from a custom IP
+prefix (bring your own IP) via `custom_ip_prefix_id`. Covers every argument of `azurerm_public_ip`
+and `azurerm_public_ip_prefix` in azurerm 5 (zones, sku_tier, DDoS mode, DNS label, IP tags, idle
+timeout, ...).
+
+Each public IP and prefix takes an optional `timeouts` object (`create`, `read`, `update`, `delete`,
+for example `"30m"`). A timeout left unset is null, so the provider's own default applies.
 
 ## Usage
 
 ```hcl
 module "public_ip" {
   source  = "libre-devops/public-ip/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -64,6 +69,25 @@ module "public_ip" {
 - [`examples/minimal`](./examples/minimal) - one Standard static public IP.
 - [`examples/complete`](./examples/complete) - a zone-redundant prefix, an IP allocated from it, and a
   standalone zonal IP.
+
+## Upgrading from 4.x
+
+5.x requires azurerm `>= 5.0.0, < 6.0.0`. Neither resource had an argument removed or renamed in
+azurerm 5, so no input changes: a 4.x call works unchanged. The new inputs are optional
+(`public_ip_prefixes[*].custom_ip_prefix_id`, and `timeouts` on every public IP and prefix).
+
+azurerm 5 registers no resource providers by default, so the calling stack's provider block must
+register `Microsoft.Network` (or the subscription must already have it registered):
+
+```hcl
+provider "azurerm" {
+  features {}
+
+  resource_providers_to_register = [
+    "Microsoft.Network",
+  ]
+}
+```
 
 ## Developing
 
@@ -106,15 +130,15 @@ The Requirements, Providers, Inputs, Outputs, and Resources below are generated 
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Modules
 
@@ -123,24 +147,24 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_public_ip.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/public_ip) | resource |
 | [azurerm_public_ip_prefix.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/public_ip_prefix) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for the public IPs and prefixes. | `string` | n/a | yes |
-| <a name="input_public_ip_prefixes"></a> [public\_ip\_prefixes](#input\_public\_ip\_prefixes) | Public IP prefixes to create, keyed by name. A public IP can draw from one of these in the same<br/>module via its prefix\_key. Defaults to a Standard regional IPv4 /28. | <pre>map(object({<br/>    prefix_length = optional(number, 28)<br/>    sku           = optional(string, "Standard")<br/>    sku_tier      = optional(string, "Regional")<br/>    ip_version    = optional(string, "IPv4")<br/>    zones         = optional(list(string), [])<br/>    tags          = optional(map(string), {})<br/>  }))</pre> | `{}` | no |
-| <a name="input_public_ips"></a> [public\_ips](#input\_public\_ips) | Public IPs to create, keyed by name. Secure defaults: Standard SKU with Static allocation (Basic is<br/>retired and Standard requires Static). Set prefix\_key to allocate from a public\_ip\_prefixes entry in<br/>this module, or public\_ip\_prefix\_id for an external prefix (not both). | <pre>map(object({<br/>    allocation_method       = optional(string, "Static")<br/>    sku                     = optional(string, "Standard")<br/>    sku_tier                = optional(string, "Regional")<br/>    ip_version              = optional(string, "IPv4")<br/>    zones                   = optional(list(string), [])<br/>    idle_timeout_in_minutes = optional(number, 4)<br/>    domain_name_label       = optional(string)<br/>    domain_name_label_scope = optional(string)<br/>    reverse_fqdn            = optional(string)<br/>    prefix_key              = optional(string)<br/>    public_ip_prefix_id     = optional(string)<br/>    ddos_protection_mode    = optional(string, "VirtualNetworkInherited")<br/>    ddos_protection_plan_id = optional(string)<br/>    edge_zone               = optional(string)<br/>    ip_tags                 = optional(map(string), {})<br/>    tags                    = optional(map(string), {})<br/>  }))</pre> | `{}` | no |
+| <a name="input_public_ip_prefixes"></a> [public\_ip\_prefixes](#input\_public\_ip\_prefixes) | Public IP prefixes to create, keyed by name. A public IP can draw from one of these in the same<br/>module via its prefix\_key. Defaults to a Standard regional IPv4 /28. Set custom\_ip\_prefix\_id to<br/>allocate the prefix from a custom IP prefix (bring your own IP). timeouts takes optional create,<br/>read, update and delete durations (for example "30m"); any left unset keep the provider default. | <pre>map(object({<br/>    prefix_length       = optional(number, 28)<br/>    sku                 = optional(string, "Standard")<br/>    sku_tier            = optional(string, "Regional")<br/>    ip_version          = optional(string, "IPv4")<br/>    zones               = optional(list(string), [])<br/>    custom_ip_prefix_id = optional(string)<br/>    tags                = optional(map(string), {})<br/>    timeouts = optional(object({<br/>      create = optional(string)<br/>      read   = optional(string)<br/>      update = optional(string)<br/>      delete = optional(string)<br/>    }), {})<br/>  }))</pre> | `{}` | no |
+| <a name="input_public_ips"></a> [public\_ips](#input\_public\_ips) | Public IPs to create, keyed by name. Secure defaults: Standard SKU with Static allocation (Basic is<br/>retired and Standard requires Static). Set prefix\_key to allocate from a public\_ip\_prefixes entry in<br/>this module, or public\_ip\_prefix\_id for an external prefix (not both). timeouts takes optional<br/>create, read, update and delete durations (for example "30m"); any left unset keep the provider<br/>default. | <pre>map(object({<br/>    allocation_method       = optional(string, "Static")<br/>    sku                     = optional(string, "Standard")<br/>    sku_tier                = optional(string, "Regional")<br/>    ip_version              = optional(string, "IPv4")<br/>    zones                   = optional(list(string), [])<br/>    idle_timeout_in_minutes = optional(number, 4)<br/>    domain_name_label       = optional(string)<br/>    domain_name_label_scope = optional(string)<br/>    reverse_fqdn            = optional(string)<br/>    prefix_key              = optional(string)<br/>    public_ip_prefix_id     = optional(string)<br/>    ddos_protection_mode    = optional(string, "VirtualNetworkInherited")<br/>    ddos_protection_plan_id = optional(string)<br/>    edge_zone               = optional(string)<br/>    ip_tags                 = optional(map(string), {})<br/>    tags                    = optional(map(string), {})<br/>    timeouts = optional(object({<br/>      create = optional(string)<br/>      read   = optional(string)<br/>      update = optional(string)<br/>      delete = optional(string)<br/>    }), {})<br/>  }))</pre> | `{}` | no |
 | <a name="input_resource_group_id"></a> [resource\_group\_id](#input\_resource\_group\_id) | Resource id of the resource group to create the public IPs and prefixes in. The name and subscription are parsed from it (pass the rg module's ids output). | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to every public IP and prefix (merged with any per-resource tags). | `map(string)` | `{}` | no |
 
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_public_ip_addresses"></a> [public\_ip\_addresses](#output\_public\_ip\_addresses) | Map of public IP name to its allocated IP address. |
 | <a name="output_public_ip_fqdns"></a> [public\_ip\_fqdns](#output\_public\_ip\_fqdns) | Map of public IP name to its FQDN (only when domain\_name\_label is set). |
 | <a name="output_public_ip_ids"></a> [public\_ip\_ids](#output\_public\_ip\_ids) | Map of public IP name to its id. |

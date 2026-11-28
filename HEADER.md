@@ -34,15 +34,20 @@ Creates Azure public IPs and public IP prefixes, with secure defaults and in-mod
 Public IPs and public IP prefixes from keyed maps (stable `for_each`). The resource group is passed by
 id and parsed. **Secure defaults**: Standard SKU with Static allocation (Basic is retired and Standard
 requires Static). A public IP can allocate from a prefix created in the same module via `prefix_key`,
-or from an external prefix via `public_ip_prefix_id`. Covers the full `azurerm_public_ip` and
-`azurerm_public_ip_prefix` surface (zones, sku_tier, DDoS mode, DNS label, IP tags, idle timeout, ...).
+or from an external prefix via `public_ip_prefix_id`, and a prefix can be allocated from a custom IP
+prefix (bring your own IP) via `custom_ip_prefix_id`. Covers every argument of `azurerm_public_ip`
+and `azurerm_public_ip_prefix` in azurerm 5 (zones, sku_tier, DDoS mode, DNS label, IP tags, idle
+timeout, ...).
+
+Each public IP and prefix takes an optional `timeouts` object (`create`, `read`, `update`, `delete`,
+for example `"30m"`). A timeout left unset is null, so the provider's own default applies.
 
 ## Usage
 
 ```hcl
 module "public_ip" {
   source  = "libre-devops/public-ip/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-prd-001"]
   location          = "uksouth"
@@ -64,6 +69,25 @@ module "public_ip" {
 - [`examples/minimal`](./examples/minimal) - one Standard static public IP.
 - [`examples/complete`](./examples/complete) - a zone-redundant prefix, an IP allocated from it, and a
   standalone zonal IP.
+
+## Upgrading from 4.x
+
+5.x requires azurerm `>= 5.0.0, < 6.0.0`. Neither resource had an argument removed or renamed in
+azurerm 5, so no input changes: a 4.x call works unchanged. The new inputs are optional
+(`public_ip_prefixes[*].custom_ip_prefix_id`, and `timeouts` on every public IP and prefix).
+
+azurerm 5 registers no resource providers by default, so the calling stack's provider block must
+register `Microsoft.Network` (or the subscription must already have it registered):
+
+```hcl
+provider "azurerm" {
+  features {}
+
+  resource_providers_to_register = [
+    "Microsoft.Network",
+  ]
+}
+```
 
 ## Developing
 

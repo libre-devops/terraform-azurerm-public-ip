@@ -6,15 +6,24 @@ variable "location" {
 variable "public_ip_prefixes" {
   description = <<-EOT
     Public IP prefixes to create, keyed by name. A public IP can draw from one of these in the same
-    module via its prefix_key. Defaults to a Standard regional IPv4 /28.
+    module via its prefix_key. Defaults to a Standard regional IPv4 /28. Set custom_ip_prefix_id to
+    allocate the prefix from a custom IP prefix (bring your own IP). timeouts takes optional create,
+    read, update and delete durations (for example "30m"); any left unset keep the provider default.
   EOT
   type = map(object({
-    prefix_length = optional(number, 28)
-    sku           = optional(string, "Standard")
-    sku_tier      = optional(string, "Regional")
-    ip_version    = optional(string, "IPv4")
-    zones         = optional(list(string), [])
-    tags          = optional(map(string), {})
+    prefix_length       = optional(number, 28)
+    sku                 = optional(string, "Standard")
+    sku_tier            = optional(string, "Regional")
+    ip_version          = optional(string, "IPv4")
+    zones               = optional(list(string), [])
+    custom_ip_prefix_id = optional(string)
+    tags                = optional(map(string), {})
+    timeouts = optional(object({
+      create = optional(string)
+      read   = optional(string)
+      update = optional(string)
+      delete = optional(string)
+    }), {})
   }))
   default = {}
 
@@ -38,7 +47,9 @@ variable "public_ips" {
   description = <<-EOT
     Public IPs to create, keyed by name. Secure defaults: Standard SKU with Static allocation (Basic is
     retired and Standard requires Static). Set prefix_key to allocate from a public_ip_prefixes entry in
-    this module, or public_ip_prefix_id for an external prefix (not both).
+    this module, or public_ip_prefix_id for an external prefix (not both). timeouts takes optional
+    create, read, update and delete durations (for example "30m"); any left unset keep the provider
+    default.
   EOT
   type = map(object({
     allocation_method       = optional(string, "Static")
@@ -57,6 +68,12 @@ variable "public_ips" {
     edge_zone               = optional(string)
     ip_tags                 = optional(map(string), {})
     tags                    = optional(map(string), {})
+    timeouts = optional(object({
+      create = optional(string)
+      read   = optional(string)
+      update = optional(string)
+      delete = optional(string)
+    }), {})
   }))
   default = {}
 

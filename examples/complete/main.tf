@@ -16,13 +16,13 @@ module "tags" {
 
 module "rg" {
   source  = "libre-devops/rg/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_groups = [{ name = local.rg_name, location = local.location, tags = module.tags.tags }]
 }
 
 # Complete call: a zone-redundant prefix, a public IP allocated from it, and a standalone zonal public
-# IP with a custom idle timeout.
+# IP with a custom idle timeout and a longer create timeout.
 module "public_ip" {
   source = "../../"
 
@@ -44,6 +44,7 @@ module "public_ip" {
     "pip-${var.short}-${var.loc}-${terraform.workspace}-002" = {
       zones                   = ["1", "2", "3"]
       idle_timeout_in_minutes = 10
+      timeouts                = { create = "45m" }
     }
   }
 }

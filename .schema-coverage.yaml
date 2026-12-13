@@ -14,4 +14,9 @@
 #       Subnets are azurerm_subnet resources; setting the inline argument as well would make the two
 #       fight over the same subnets.
 
-exclusions: []
+exclusions:
+  - path: azurerm_public_ip_prefix.edge_zone
+    reason: >-
+      New in azurerm 5.16.0. Setting it at all, even to null, would raise the module's floor from
+      azurerm 5.0.0 to 5.16.0, and prefixes in an Edge Zone are rare. Expose it when the floor next
+      moves. Public IPs already take edge_zone.
